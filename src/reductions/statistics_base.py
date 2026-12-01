@@ -1,19 +1,15 @@
 import abc
 import os
 from dataclasses import dataclass
-from typing import Dict, Tuple
 
 import numpy as np
 import xarray as xr
-from geospatial_grid.grid_database import UTM375mGrid
-from geospatial_grid.gsgrid import GSGrid
 from mountain_data_binner.mountain_binner import MountainBinner, MountainBinnerConfig
 from ndsi_fsc_calibration.utils import generate_xarray_compression_encodings
 from xarray.groupers import BinGrouper
 
 from logger_setup import default_logger as logger
 from reductions.completeness import SnowCoverProductCompleteness
-from winter_year import WinterYear
 
 
 @dataclass
@@ -22,6 +18,8 @@ class EvaluationConfig(MountainBinnerConfig):
     eval_var_name: str = ("snow_cover_fraction",)
     ref_fsc_step: int = 25
     sensor_zenith_analysis: bool = True
+    ref_fsc_threshold: int = 1
+    eval_fsc_threshold: int = 1
 
 
 class EvaluationVsHighResBase(MountainBinner):
@@ -62,7 +60,9 @@ class EvaluationVsHighResBase(MountainBinner):
         )
 
     @abc.abstractmethod
-    def time_step_analysis(self, dataset: xr.Dataset, bins_dict: Dict[str, xr.groupers.Grouper]):
+    def time_step_analysis(
+        self, dataset: xr.Dataset, bins_dict: dict[str, xr.groupers.Grouper], mask: xr.DataArray | None = None
+    ):
         pass
 
     def prepare(self, distributed_data: xr.Dataset):
@@ -103,7 +103,11 @@ class EvaluationVsHighResBase(MountainBinner):
         return bd
 
     def launch_analysis(
-        self, eval_time_series: xr.Dataset, ref_time_series: xr.Dataset, netcdf_export_path: str | None = None
+        self,
+        eval_time_series: xr.Dataset,
+        ref_time_series: xr.Dataset,
+        netcdf_export_path: str | None = None,
+        mask: xr.DataArray | None = None,
     ):
 
         common_days = np.intersect1d(ref_time_series["time"], eval_time_series["time"])
@@ -113,13 +117,16 @@ class EvaluationVsHighResBase(MountainBinner):
                 "eval": eval_time_series.data_vars[self.config.eval_var_name[0]].sel(time=common_days),
             },
         )
+
         data_bins = self.create_default_bin_dict_from_config(altitude_step=900)
         if self.config.sensor_zenith_analysis:
             combined_dataset = combined_dataset.assign({"sensor_zenith_angle": eval_time_series["sensor_zenith_angle"]})
             data_bins.update(sensor_zenith=self.sensor_zenith_bins())
         data_bins.update(ref=self.ref_fsc_bins(ref_fsc_step=self.config.ref_fsc_step))
         combined_dataset_and_auxiliary = self.prepare(distributed_data=combined_dataset)
-        transformed = combined_dataset_and_auxiliary.groupby("time").map(self.time_step_analysis, bins_dict=data_bins)
+        transformed = combined_dataset_and_auxiliary.groupby("time").map(
+            self.time_step_analysis, bins_dict=data_bins, mask=mask
+        )
 
         transformed = self.rename_coords(binned_data=transformed)
         transformed = self.index_and_rename_ref_fsc_coords(binned_data=transformed)

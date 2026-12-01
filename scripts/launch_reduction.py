@@ -28,43 +28,52 @@ from regrid.modis_l3_to_time_series import UTM500mGrid
 from winter_year import WinterYear
 
 if __name__ == "__main__":
-    ### Detailed analysis of VIIRS products on winter year 2023/2024
-    # s2_analyzer = Sentinel2Theia().analyzer
+    ## Detailed analysis of VIIRS products on winter year 2023/2024
+    s2_analyzer = Sentinel2Theia().analyzer
 
-    # config_base = EvaluationConfig(
-    #     forest_mask_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/forest_mask/corine_2018/corine_2018_forest_mask_utm_375m.tif",
-    #     slope_map_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/SLP_MSF_UTM31_375m_lanczos.tif",
-    #     aspect_map_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/ASP_MSF_UTM31_375m_lanczos.tif",
-    #     dem_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/DEM_MSF_UTM31_375m_lanczos.tif",
-    #     sensor_zenith_analysis=False,
-    # )
+    # for fsc_thresh in (15, 25):
+    config_base = EvaluationConfig(
+        forest_mask_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/forest_mask/corine_2018/corine_2018_forest_mask_utm_375m.tif",
+        slope_map_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/SLP_MSF_UTM31_375m_lanczos.tif",
+        aspect_map_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/ASP_MSF_UTM31_375m_lanczos.tif",
+        dem_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/DEM_MSF_UTM31_375m_lanczos.tif",
+        sensor_zenith_analysis=False,
+        ref_fsc_threshold=1,
+        eval_fsc_threshold=1,
+    )
+    input_folder = "/home/imperatoren/work/VIIRS_S2_comparison/viirsnow/output_folder/version_12/wy_2023_2024"
+    output_folder = f"/home/imperatoren/work/VIIRS_S2_comparison/viirsnow/output_folder/version_12/wy_2023_2024"
+    grid = UTM375mGrid()
 
-    # output_folder = "/home/imperatoren/work/VIIRS_S2_comparison/viirsnow/output_folder/version_12/wy_2023_2024"
-    # grid = UTM375mGrid()
-
-    # products: List[SnowCoverProduct] = [VNP10A1(), VJ110A1(), VJ210A1(), MeteoFranceEvalSNPP()]
-    # reductions = ["confusion_table"]
-    # config_sza = deepcopy(config_base)
-    # config_sza.sensor_zenith_analysis = True
+    products: list[SnowCoverProduct] = [VNP10A1(), VJ110A1(), MeteoFranceEvalSNPP()]
+    reductions = ["confusion_table"]
+    config_sza = deepcopy(config_base)
+    config_sza.sensor_zenith_analysis = True
 
     # config_scatter = deepcopy(config_base)
     # config_scatter.slope_map_path = None
     # config_scatter.eval_var_name = ("NDSI_Snow_Cover",)
     # config_scatter.ref_fsc_step = 1
 
-    # reduction_dict: Dict[str, EvaluationVsHighResBase] = {
+    # reduction_dict: dict[str, EvaluationVsHighResBase] = {
     #     "confusion_table": ConfusionTable,
     #     "uncertainty": Uncertainty,
     # }
-    # eval_config_dict: Dict[str, Dict[str, EvaluationConfig]] = {
+    # eval_config_dict: dict[str, dict[str, EvaluationConfig]] = {
     #     "confusion_table": {
     #         "VNP10A1": config_base,
     #         "VJ110A1": config_base,
     #         "VJ210A1": config_base,
     #         "MF-FSC-VNP-L3": config_sza,
     #     },
-    #     "uncertainty": {"VNP10A1": config_base, "VJ110A1": config_base, "VJ210A1": config_base, "MF-FSC-VNP-L3": config_sza},
+    #     "uncertainty": {
+    #         "VNP10A1": config_base,
+    #         "VJ110A1": config_base,
+    #         "VJ210A1": config_base,
+    #         "MF-FSC-VNP-L3": config_sza,
+    #     },
     # }
+    # # common_cloud_mask = xr.open_dataarray(f"{output_folder}/common_cloud_mask_tab4.nc")
     # for reduction in reductions:
     #     for product in products:
     #         logger.info(f"Evaluation {reduction} for product {product}")
@@ -75,11 +84,12 @@ if __name__ == "__main__":
     #         )
     #         metrics_calculator.launch_analysis(
     #             eval_time_series=xr.open_dataset(
-    #                 f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/time_series/regridded.nc"
+    #                 f"{input_folder}/{product.prod_id.lower()}_{grid.name.lower()}/time_series/regridded.nc"
     #             ),
-    #             ref_time_series=xr.open_dataset(f"{output_folder}/s2_{grid.name.lower()}/time_series/regridded.nc"),
+    #             ref_time_series=xr.open_dataset(f"{input_folder}/s2_{grid.name.lower()}/time_series/regridded.nc"),
     #             netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/{reduction}.nc",
-    # )
+    #             mask=None,
+    #         )
     # logger.info("Evaluation scatter for product VNP10A1")
     # metrics_calculator = ScatterAnalysis(
     #     evaluation_config=config_scatter,
@@ -155,23 +165,23 @@ if __name__ == "__main__":
 
     output_folder = "/home/imperatoren/work/VIIRS_S2_comparison/viirsnow/output_folder/version_12/wy_2024_2025"
     grid = UTM375mGrid()
-    products: List[SnowCoverProduct] = [
+    products: list[SnowCoverProduct] = [
+        MeteoFranceComposite(),
         MeteoFranceEvalSNPP(),
         MeteoFranceEvalJPSS1(),
         MeteoFranceEvalJPSS2(),
-        MeteoFranceComposite(),
     ]
     s2_analyzer = Sentinel2Theia().analyzer
 
     config_base = EvaluationConfig(
         forest_mask_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/forest_mask/corine_2018/corine_2018_forest_mask_utm_375m.tif",
-        slope_map_path=None,
-        aspect_map_path=None,
+        slope_map_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/SLP_MSF_UTM31_375m_lanczos.tif",
+        aspect_map_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/ASP_MSF_UTM31_375m_lanczos.tif",
         dem_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/DEM_MSF_UTM31_375m_lanczos.tif",
-        sensor_zenith_analysis=False,
+        sensor_zenith_analysis=True,
     )
 
-    eval_config_dict: Dict[str, Dict[str, EvaluationConfig]] = {
+    eval_config_dict: dict[str, dict[str, EvaluationConfig]] = {
         "uncertainty": {
             "MF-FSC-VNP-L3": config_base,
             "MF-FSC-VJ1-L3": config_base,
@@ -183,27 +193,32 @@ if __name__ == "__main__":
         forest_mask_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/forest_mask/corine_2018/corine_2018_forest_mask_utm_375m.tif",
         dem_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/DEM_MSF_UTM31_375m_lanczos.tif",
     )
+    reduction_dict: dict[str, EvaluationVsHighResBase] = {
+        "confusion_table": ConfusionTable,
+        "uncertainty": Uncertainty,
+    }
+    reductions = ["uncertainty", "confusion_table"]
+    for reduction in reductions:
+        for product in products:
+            logger.info(f"Evaluation {reduction} for product {product}")
+            metrics_calculator = reduction_dict[reduction](
+                evaluation_config=eval_config_dict["uncertainty"][product.prod_id],
+                eval_analyzer=product.analyzer,
+                reference_analyzer=s2_analyzer,
+            )
+            prod_time_series = xr.open_dataset(
+                f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/time_series/regridded.nc"
+            )
+            metrics_calculator.launch_analysis(
+                eval_time_series=prod_time_series,
+                ref_time_series=xr.open_dataset(f"{output_folder}/s2_{grid.name.lower()}/time_series/regridded.nc"),
+                netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/{reduction}.nc",
+            )
 
-    for product in products:
-        logger.info(f"Evaluation uncertainty for product {product}")
-        metrics_calculator = Uncertainty(
-            evaluation_config=eval_config_dict["uncertainty"][product.prod_id],
-            eval_analyzer=product.analyzer,
-            reference_analyzer=s2_analyzer,
-        )
-        prod_time_series = xr.open_dataset(
-            f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/time_series/regridded.nc"
-        )
-        metrics_calculator.launch_analysis(
-            eval_time_series=prod_time_series,
-            ref_time_series=xr.open_dataset(f"{output_folder}/s2_{grid.name.lower()}/time_series/regridded.nc"),
-            netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/uncertainty.nc",
-        )
-
-        logger.info(f"Evaluation completeness for product {product}")
-        area_calculator = MeteoFranceCompositeCompleteness()
-        area_calculator.year_temporal_analysis(
-            snow_cover_product_time_series=prod_time_series,
-            netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/completeness.nc",
-            config=config_completeness,
-        )
+            # logger.info(f"Evaluation completeness for product {product}")
+            # area_calculator = MeteoFranceCompositeCompleteness()
+            # area_calculator.year_temporal_analysis(
+            #     snow_cover_product_time_series=prod_time_series,
+            #     netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/completeness.nc",
+            #     config=config_completeness,
+            # )

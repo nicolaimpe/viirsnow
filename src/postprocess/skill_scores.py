@@ -200,7 +200,7 @@ def line_plot_f1_score(analysis: AnalysisContainer, analysis_var: str, ax: Axes)
         ax.plot(
             x_coords_conf,
             skill_scores.sel(product=prod.name).data_vars["f1_score"],
-            "--^",
+            "-^",
             color=prod.plot_color,
             markersize=6,
             lw=3,
@@ -216,7 +216,9 @@ def line_plot_f1_score(analysis: AnalysisContainer, analysis_var: str, ax: Axes)
     ax.grid(True)
 
 
-def barplot_total_count(analysis: AnalysisContainer, analysis_var: str, ax: Axes):
+def barplot_total_count(
+    analysis: AnalysisContainer, analysis_var: str, ax: Axes, log_scale: bool = True, hatches: list[str] | None = None
+):
     metrics_data_arrays = []
     for prod in analysis.products:
         metrics_ds = open_reduced_dataset_for_plot(
@@ -247,12 +249,63 @@ def barplot_total_count(analysis: AnalysisContainer, analysis_var: str, ax: Axes
         palette=colors,
         ax=ax,
     )
+    if hatches is not None:
+        for container, hatch, color in zip(ax.containers, hatches, colors):
+            if hatch:
+                for bar in container:
+                    bar.set_facecolor("none")
+                    bar.set_edgecolor(color)
+                    bar.set_hatch(hatch)
 
-    ax.set_yscale("log")
+    if log_scale:
+        ax.set_yscale("log")
     ax.set_ylim(bottom=1e4, top=1e7)
     ax.set_ylabel("# of match-ups [-]")
     ax.get_legend().remove()
     ax.spines[["top", "right"]].set_visible(False)
+
+
+def line_plot_total_count(
+    analysis: AnalysisContainer,
+    analysis_var: str,
+    ax: Axes,
+    common_days: list,
+    fmt: str = "-o",
+    log_scale: bool = False,
+):
+    for prod in analysis.products:
+        metrics_ds = open_reduced_dataset_for_plot(
+            product=prod,
+            analysis_folder=analysis.analysis_folder,
+            analysis_type="confusion_table",
+            winter_year=analysis.winter_year,
+            grid=analysis.grid,
+        ).sel(time=common_days)
+        metrics_ds = metrics_ds.sum(dim=[d for d in metrics_ds.sizes.keys() if d != analysis_var])
+        total_count = (
+            metrics_ds.data_vars["true_positive"]
+            + metrics_ds.data_vars["true_negative"]
+            + metrics_ds.data_vars["false_positive"]
+            + metrics_ds.data_vars["false_negative"]
+        )
+
+        x_coords = metrics_ds.coords[analysis_var].values
+        ax.plot(
+            x_coords,
+            total_count,
+            fmt,
+            color=prod.plot_color,
+            markersize=7,
+            lw=3,
+        )
+
+    if log_scale:
+        ax.set_yscale("log")
+    else:
+        ax.set_ylim(bottom=0)
+
+    ax.set_xlim(-0.5, len(x_coords) - 0.5)
+    ax.set_ylabel("[-]")
 
 
 def compute_n_pixels_results_df(

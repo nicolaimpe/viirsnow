@@ -1,5 +1,6 @@
 from typing import List
 
+import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -85,13 +86,17 @@ def find_common_days(analysis_container: AnalysisContainer, analysis_type: str):
     return common_days
 
 
-def plot_annual_area_lines(analysis: AnalysisContainer, classes: List[str], axes: List[Axes]):
+def plot_annual_area_lines(
+    analysis: AnalysisContainer,
+    classes: list[str],
+    axes: list[Axes],
+    fmt: str = "-o",
+    common_days: list | np.ndarray | None = None,
+):
     class_titles = {"snow_cover": "Snow cover", "clouds": "Cloud cover", "no_snow": "Snow free"}
-    common_days = find_common_days(analysis, "completeness")
-    common_days = np.delete(common_days, slice(31, 34))
-    # print(common_days[31])
-    # common_days.pop(31)
-    # class_ylim_top={'snow_cover': 2e4, 'clouds': 6e4}
+    if common_days is None:
+        common_days = find_common_days(analysis, "completeness")
+
     for product in analysis.products:
         metrics_dataset_completeness = open_reduced_dataset(
             product=product,
@@ -114,13 +119,10 @@ def plot_annual_area_lines(analysis: AnalysisContainer, classes: List[str], axes
 
         for i, area_class in enumerate(classes):
             annual_surface = product_monthly_averages.sel(class_name=area_class)
-            axes[i].plot(time_ax, annual_surface, ".-", color=product.plot_color, lw=2)
+            axes[i].plot(time_ax, annual_surface, fmt, color=product.plot_color, markersize=7, lw=3)
             axes[i].set_ylabel("Area [km²]")
-            axes[i].yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:.1e}"))
+            axes[i].yaxis.set_major_formatter(mticker.StrMethodFormatter("{x:.1e}"))
             axes[i].set_title(class_titles[area_class])
-            axes[i].set_ylim(bottom=annual_surface.min() / 2, top=annual_surface.max() * 6 / 5)
-
-    # [ax.set_ylim(bottom=0) for ax in axes]
 
 
 def plot_annual_uncertainty_score_lines(analysis: AnalysisContainer, scores: List[str], axes: List[Axes]):
@@ -156,7 +158,7 @@ def plot_annual_uncertainty_score_lines(analysis: AnalysisContainer, scores: Lis
                 lw=2,
             )
             axes[i].set_ylabel(score_labels[score])
-            axes[i].set_ylim(score_ylims[score][0], score_ylims[score][1])
+            # axes[i].set_ylim(score_ylims[score][0], score_ylims[score][1])
             axes[i].set_title(score_titles[score])
             axes[i].set_xticks(np.arange(metrics_dataset_uncertainty.sizes["time"]))
             axes[i].set_xticklabels(metrics_dataset_uncertainty.coords["time"].to_dataframe().index.strftime("%B"))

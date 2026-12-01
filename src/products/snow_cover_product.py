@@ -91,6 +91,30 @@ class MeteoFranceComposite(SnowCoverProduct):
         )
 
 
+class MeteoFranceCompositeMinSza(SnowCoverProduct):
+    def __init__(self):
+        super().__init__(
+            name="meteofrance_multiplatform_minsza",
+            classes=METEOFRANCE_COMPOSITE_CLASSES,
+            plot_color="lightcoral",
+            prod_id="MF-FSC-VMP-MINVZA",
+            platform="all",
+            analyzer=MeteoFranceCompositeCompleteness(),
+        )
+
+
+class MeteoFranceCompositeGaps(SnowCoverProduct):
+    def __init__(self):
+        super().__init__(
+            name="meteofrance_multiplatform_gaps",
+            classes=METEOFRANCE_COMPOSITE_CLASSES,
+            plot_color="lightcoral",
+            prod_id="MF-FSC-VMP-GAPS",
+            platform="all",
+            analyzer=MeteoFranceCompositeCompleteness(),
+        )
+
+
 class NASASnowCoverProduct(SnowCoverProduct):
     def __init__(self, name, plot_color, prod_id):
         super().__init__(

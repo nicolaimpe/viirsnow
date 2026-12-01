@@ -1,5 +1,3 @@
-from typing import Dict
-
 import xarray as xr
 
 from logger_setup import default_logger as logger
@@ -13,17 +11,21 @@ class ConfusionTable(EvaluationVsHighResBase):
         evaluation_config: EvaluationConfig,
         reference_analyzer: SnowCoverProductCompleteness,
         eval_analyzer: SnowCoverProductCompleteness,
-        eval_fsc_threshold: int = 1,
-        ref_fsc_threshold: int = 1,
     ):
         super().__init__(evaluation_config, reference_analyzer, eval_analyzer)
-        self.eval_fsc_threshold = eval_fsc_threshold
-        self.ref_fsc_threshold = ref_fsc_threshold
+        self.eval_fsc_threshold = evaluation_config.eval_fsc_threshold
+        self.ref_fsc_threshold = evaluation_config.ref_fsc_threshold
 
-    def time_step_analysis(self, dataset: xr.Dataset, bins_dict: Dict[str, xr.groupers.Grouper]):
+    def time_step_analysis(
+        self, dataset: xr.Dataset, bins_dict: dict[str, xr.groupers.Grouper], mask: xr.DataArray | None = None
+    ):
         logger.info(f"Processing time of the year {dataset.coords['time'].values[0].astype('M8[D]').astype('O')}")
         quant_mask_ref = self.ref_analyzer.quantitative_mask(dataset.data_vars["ref"])
+        if mask is not None:
+            quant_mask_ref = quant_mask_ref & ~mask.sel(time=dataset.coords["time"])
         quant_mask_eval = self.eval_analyzer.quantitative_mask(dataset.data_vars["eval"])
+        if mask is not None:
+            quant_mask_eval = quant_mask_eval & ~mask.sel(time=dataset.coords["time"])
         n_intersecting_pixels = (quant_mask_eval & quant_mask_ref).sum()
 
         if n_intersecting_pixels < 2:
@@ -34,22 +36,24 @@ class ConfusionTable(EvaluationVsHighResBase):
                     for k in ["true_positive", "true_negative", "false_positive", "false_negative"]
                 }
             )
-        snow_eval = self.eval_analyzer.total_snow_mask(data_array=dataset["eval"])
-        no_snow_eval = self.eval_analyzer.total_no_snow_mask(dataset["eval"])
+        valid_eval = dataset["eval"].where(quant_mask_eval)
+        snow_eval = self.eval_analyzer.total_snow_mask(data_array=valid_eval)
+        no_snow_eval = self.eval_analyzer.total_no_snow_mask(valid_eval)
 
         if self.eval_fsc_threshold > 1:
             low_snow_eval = mask_of_pixels_in_range(
-                range=range(1, self.eval_fsc_threshold * int(self.eval_analyzer.max_fsc / 100)), data_array=dataset["eval"]
+                range=range(1, self.eval_fsc_threshold * int(self.eval_analyzer.max_fsc / 100)), data_array=valid_eval
             )
             snow_eval = snow_eval ^ low_snow_eval
             no_snow_eval = no_snow_eval + low_snow_eval
 
-        snow_ref = self.ref_analyzer.total_snow_mask(data_array=dataset["ref"])
-        no_snow_ref = self.ref_analyzer.total_no_snow_mask(dataset["ref"])
+        valid_ref = dataset["ref"]
+        snow_ref = self.ref_analyzer.total_snow_mask(data_array=valid_ref)
+        no_snow_ref = self.ref_analyzer.total_no_snow_mask(valid_ref)
 
         if self.ref_fsc_threshold > 1:
             low_snow_ref = mask_of_pixels_in_range(
-                range=range(1, self.ref_fsc_threshold * int(self.ref_analyzer.max_fsc / 100)), data_array=dataset["ref"]
+                range=range(1, self.ref_fsc_threshold * int(self.ref_analyzer.max_fsc / 100)), data_array=valid_ref
             )
             snow_ref = snow_ref ^ low_snow_ref
             no_snow_ref = no_snow_ref + low_snow_ref
