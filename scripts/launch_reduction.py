@@ -13,12 +13,15 @@ from products.snow_cover_product import (
     VJ210A1,
     VNP10A1,
     MeteoFranceComposite,
+    MeteoFranceCompositeGaps,
+    MeteoFranceCompositeMinVza,
     MeteoFranceEvalJPSS1,
     MeteoFranceEvalJPSS2,
     MeteoFranceEvalSNPP,
     Sentinel2Theia,
     SnowCoverProduct,
 )
+from reductions.area_calculation import AreaCalculator
 from reductions.completeness import MeteoFranceCompositeCompleteness, NASACompleteness, SnowCoverProductCompleteness
 from reductions.confusion_table import ConfusionTable
 from reductions.correlation import ScatterAnalysis
@@ -170,6 +173,8 @@ if __name__ == "__main__":
         MeteoFranceEvalSNPP(),
         MeteoFranceEvalJPSS1(),
         MeteoFranceEvalJPSS2(),
+        MeteoFranceCompositeGaps(),
+        MeteoFranceCompositeMinVza(),
     ]
     s2_analyzer = Sentinel2Theia().analyzer
 
@@ -189,36 +194,37 @@ if __name__ == "__main__":
             "MF-FSC-VMP-L3": config_base,
         },
     }
-    config_completeness = MountainBinnerConfig(
+    config_completeness = EvaluationConfig(
         forest_mask_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/forest_mask/corine_2018/corine_2018_forest_mask_utm_375m.tif",
         dem_path="/home/imperatoren/work/VIIRS_S2_comparison/data/auxiliary/dem/DEM_MSF_UTM31_375m_lanczos.tif",
+        sensor_zenith_analysis=True,
     )
     reduction_dict: dict[str, EvaluationVsHighResBase] = {
         "confusion_table": ConfusionTable,
         "uncertainty": Uncertainty,
     }
     reductions = ["uncertainty", "confusion_table"]
-    for reduction in reductions:
-        for product in products:
-            logger.info(f"Evaluation {reduction} for product {product}")
-            metrics_calculator = reduction_dict[reduction](
-                evaluation_config=eval_config_dict["uncertainty"][product.prod_id],
-                eval_analyzer=product.analyzer,
-                reference_analyzer=s2_analyzer,
-            )
+    for product in products:
+        for reduction in reductions:
+            # logger.info(f"Evaluation {reduction} for product {product}")
+            # metrics_calculator = reduction_dict[reduction](
+            #     evaluation_config=eval_config_dict["uncertainty"][product.prod_id],
+            #     eval_analyzer=product.analyzer,
+            #     reference_analyzer=s2_analyzer,
+            # )
             prod_time_series = xr.open_dataset(
                 f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/time_series/regridded.nc"
             )
-            metrics_calculator.launch_analysis(
-                eval_time_series=prod_time_series,
-                ref_time_series=xr.open_dataset(f"{output_folder}/s2_{grid.name.lower()}/time_series/regridded.nc"),
-                netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/{reduction}.nc",
-            )
-
-            # logger.info(f"Evaluation completeness for product {product}")
-            # area_calculator = MeteoFranceCompositeCompleteness()
-            # area_calculator.year_temporal_analysis(
-            #     snow_cover_product_time_series=prod_time_series,
-            #     netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/completeness.nc",
-            #     config=config_completeness,
+            # metrics_calculator.launch_analysis(
+            #     eval_time_series=prod_time_series,
+            #     ref_time_series=xr.open_dataset(f"{output_folder}/s2_{grid.name.lower()}/time_series/regridded.nc"),
+            #     netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/{reduction}.nc",
             # )
+
+        logger.info(f"Evaluation completeness for product {product}")
+        area_calculator = AreaCalculator(evaluation_config=config_completeness, eval_analyzer=product.analyzer)
+        area_calculator.year_temporal_analysis(
+            snow_cover_product_time_series=prod_time_series,
+            netcdf_export_path=f"{output_folder}/{product.prod_id.lower()}_{grid.name.lower()}/analyses/completeness.nc",
+            config=config_completeness,
+        )

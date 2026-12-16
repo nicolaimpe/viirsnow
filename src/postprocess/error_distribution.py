@@ -22,9 +22,11 @@ def postprocess_uncertainty_analysis(
     for product, metrics in zip(snow_cover_products, metrics_datasets):
         bias_rmse = metrics.groupby(analysis_var).map(histograms_to_stats)
         reduced_datasets.append(bias_rmse)
+
     concatenated = xr.concat(
         reduced_datasets, pd.Index([product.name for product in snow_cover_products], name="product"), coords="minimal"
     )
+
     concatenated = concatenated.reindex({"Aspect": EvaluationVsHighResBase.regular_8_aspect_bins().labels})
 
     return concatenated
@@ -174,11 +176,11 @@ def line_plot_rmse(analysis: AnalysisContainer, analysis_var: str, ax: Axes, com
             analysis_type="uncertainty",
             winter_year=analysis.winter_year,
             grid=analysis.grid,
-        )
+        ).load()
         for prod in analysis.products
     ]
     if common_days is not None:
-        [ms.sel(time=common_days) for ms in metrics_datasets]
+        metrics_datasets = [ms.sel(time=common_days) for ms in metrics_datasets]
     biais_rmse = postprocess_uncertainty_analysis(
         analysis.products, metrics_datasets=metrics_datasets, analysis_var=analysis_var
     )

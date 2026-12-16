@@ -25,7 +25,6 @@ METEOFRANCE_COMPOSITE_CLASSES = {
     "no_snow": (0,),
     "clouds": (255,),
     "water": (220,),
-    "forest_without_snow": (215,),
     "nodata": (230,),
     "fill": (254,),
 }
