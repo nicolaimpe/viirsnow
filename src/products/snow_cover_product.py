@@ -91,7 +91,7 @@ class MeteoFranceComposite(SnowCoverProduct):
         )
 
 
-class MeteoFranceCompositeMinSza(SnowCoverProduct):
+class MeteoFranceCompositeMinVza(SnowCoverProduct):
     def __init__(self):
         super().__init__(
             name="meteofrance_multiplatform_minsza",

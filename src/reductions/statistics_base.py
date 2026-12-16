@@ -36,11 +36,13 @@ class EvaluationVsHighResBase(MountainBinner):
         self.ref_analyzer = reference_analyzer
         self.eval_analyzer = eval_analyzer
 
-    def sensor_zenith_bins(self, sensor_zenith_step: int = 15) -> BinGrouper:
+    def sensor_zenith_bins(sensor_zenith_step: int = 15) -> BinGrouper:
         # degrees
         # 255 is there to account for empty bins...otherwise the code breaks
         bin_edges = np.array([*np.arange(0, 90, sensor_zenith_step), 255])
-        return BinGrouper(bin_edges, labels=self.create_labels_from_bin_edges(bin_edges), include_lowest=True, right=False)
+        return BinGrouper(
+            bin_edges, labels=EvaluationVsHighResBase.create_labels_from_bin_edges(bin_edges), include_lowest=True, right=False
+        )
 
     def ref_fsc_bins(self, ref_fsc_step: int = 25) -> BinGrouper:
         # 255 is there to account for empty/invalid bins...otherwise the code breaks
@@ -121,7 +123,7 @@ class EvaluationVsHighResBase(MountainBinner):
         data_bins = self.create_default_bin_dict_from_config(altitude_step=900)
         if self.config.sensor_zenith_analysis:
             combined_dataset = combined_dataset.assign({"sensor_zenith_angle": eval_time_series["sensor_zenith_angle"]})
-            data_bins.update(sensor_zenith=self.sensor_zenith_bins())
+            data_bins.update(sensor_zenith=EvaluationVsHighResBase.sensor_zenith_bins())
         data_bins.update(ref=self.ref_fsc_bins(ref_fsc_step=self.config.ref_fsc_step))
         combined_dataset_and_auxiliary = self.prepare(distributed_data=combined_dataset)
         transformed = combined_dataset_and_auxiliary.groupby("time").map(

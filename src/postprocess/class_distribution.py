@@ -6,9 +6,10 @@ import pandas as pd
 import xarray as xr
 from matplotlib import ticker
 from matplotlib.axes import Axes
+from matplotlib.lines import Line2D
 
 from postprocess.error_distribution import postprocess_uncertainty_analysis
-from postprocess.general_purpose import AnalysisContainer, open_reduced_dataset
+from postprocess.general_purpose import AnalysisContainer, open_reduced_dataset, open_reduced_dataset_for_plot
 from products.plot_settings import MF_ORIG_VAR_NAME, MF_SYNOPSIS_VAR_NAME
 
 
@@ -93,7 +94,7 @@ def plot_annual_area_lines(
     fmt: str = "-o",
     common_days: list | np.ndarray | None = None,
 ):
-    class_titles = {"snow_cover": "Snow cover", "clouds": "Cloud cover", "no_snow": "Snow free"}
+    class_titles = {"snow_cover": "Snow cover area", "clouds": "Cloud cover area", "no_snow": "Snow free area"}
     if common_days is None:
         common_days = find_common_days(analysis, "completeness")
 
@@ -120,13 +121,13 @@ def plot_annual_area_lines(
         for i, area_class in enumerate(classes):
             annual_surface = product_monthly_averages.sel(class_name=area_class)
             axes[i].plot(time_ax, annual_surface, fmt, color=product.plot_color, markersize=7, lw=3)
-            axes[i].set_ylabel("Area [km²]")
+            axes[i].set_ylabel("[km²]")
             axes[i].yaxis.set_major_formatter(mticker.StrMethodFormatter("{x:.1e}"))
             axes[i].set_title(class_titles[area_class])
 
 
 def plot_annual_uncertainty_score_lines(analysis: AnalysisContainer, scores: List[str], axes: List[Axes]):
-    score_labels = {"bias": "Bias [% FSC]", "rmse": "RMSE [% FSC]", "unbiased_rmse": "unbiased RMSE [% FSC]"}
+    score_labels = {"bias": "[% FSC]", "rmse": "[% FSC]", "unbiased_rmse": "[% FSC]"}
     score_titles = {"bias": "Bias", "rmse": "RMSE", "unbiased_rmse": "unbiased RMSE [% FSC]"}
     score_ylims = {"bias": (-6, 6), "rmse": (0, 25), "unbiased_rmse": (0, 25)}
     common_days = find_common_days(analysis, "uncertainty")
@@ -183,3 +184,39 @@ def annual_area_fancy_plot(analysis: AnalysisContainer, classes: List[str], scor
 
 
 FOREST_WITH_SNOW_COLORS = {MF_ORIG_VAR_NAME: "darkgreen", MF_SYNOPSIS_VAR_NAME: "forestgreen"}
+
+
+def line_plot_area(
+    analysis: AnalysisContainer, class_name: str, analysis_var: str, ax: Axes, common_days: list | None = None, fmt: str = "-o"
+):
+
+    metrics_datasets = [
+        open_reduced_dataset_for_plot(
+            product=prod,
+            analysis_folder=analysis.analysis_folder,
+            analysis_type="completeness",
+            winter_year=analysis.winter_year,
+            grid=analysis.grid,
+        )
+        for prod in analysis.products
+    ]
+
+    if common_days is not None:
+        metrics_datasets = [ms.sel(time=common_days) for ms in metrics_datasets]
+
+    for prod, ds in zip(analysis.products, metrics_datasets):
+        area = (ds.data_vars["surface"].sel(class_name=class_name).groupby(analysis_var).sum(...)) * 1e-6
+        x_coords_unc = area.coords[analysis_var].values
+        ax.plot(
+            x_coords_unc,
+            area,
+            fmt,
+            color=prod.plot_color,
+            markersize=7,
+            lw=3,
+        )
+
+    ax.grid(True)
+    ax.set_xlim(-0.5, area.sizes[analysis_var] - 0.5)
+    ax.set_ylabel("Area [km²]")
+    # ax.legend([Line2D([0], [0], linestyle="-", color="gray")], ["Area"])
